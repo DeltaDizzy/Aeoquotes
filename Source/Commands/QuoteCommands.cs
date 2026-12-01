@@ -128,13 +128,13 @@ public partial class QuoteCommands
     private async Task<bool> HandleUsernameOrInvalid(CommandContext ctx, string arg)
     {
         Logger.Info($"quoting by username {arg}");
-        var name = arg.ToLowerInvariant();
+        string name = arg.ToLowerInvariant();
         ulong? targetUserId = 0;
         try
         {
             if (name is "me")
             {
-                name = ctx.Member?.Username;
+                name = ctx.Member?.Username ?? "";
             }
             targetUserId = TargetUserIdFromName(name);
         }

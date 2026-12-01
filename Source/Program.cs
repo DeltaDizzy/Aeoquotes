@@ -8,6 +8,7 @@ using DSharpPlus.Commands;
 using DSharpPlus.Commands.Processors.TextCommands;
 using DSharpPlus.Commands.Processors.TextCommands.Parsing;
 using Microsoft.EntityFrameworkCore;
+using System.Linq;
 
 namespace Aeoquotes;
 
@@ -19,13 +20,16 @@ internal class Program
     public static string emojiName = ":thought_balloon:";
     public static List<DiscordMember> Members {get; private set;} = [];
     public static List<Quote> GetQuotes() => quotes;
-
+    private static HttpClient httpClient = new();
     public static readonly ILog Logger = LogManager.GetLogger(typeof(Program));
 
     private static async Task Main(string[] args)
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-        XmlConfigurator.Configure(new FileInfo($"{GetProjectRoot()}/log4netconfig.xml"));        
+        XmlConfigurator.Configure(new FileInfo($"{GetProjectRoot()}/log4netconfig.xml"));
+        // ensure image storage is there
+        string imagesDir = Path.Combine(GetProjectRoot(), "Database", "images");
+        Directory.CreateDirectory(imagesDir);      
         
         using QuotesContext db = new();
         db.Database.Migrate();
@@ -56,20 +60,65 @@ internal class Program
                         DiscordMessage message = await channel.GetMessageAsync(args.Message.Id);
                         if (message.Author is not null && !message.Author.IsBot)
                         {
+                            // get author
                             DiscordMember author = await channel.Guild.GetMemberAsync(message.Author.Id);
-                            Quote newQuote = new Quote(
-                                quotes.Last().id + 1,
+
+                            // get attachments
+                            var attachments = message.Attachments.Where(file => AttachmentIsImage(file) && file.FileSize <= 8e6).Take(4).ToList();
+
+                            if (message.Content is null && attachments.Count() is 0)
+                            {
+                                await channel.SendMessageAsync("Nothing to Quote");
+                                return;
+                            }
+
+                            // download images
+                            long quoteId = quotes.Last().id + 1;
+                            List<string> fileNames = [];
+                            for (int i = 0; i < attachments.Count(); i++)
+                            {
+                                try
+                                {
+                                    string? ext = Path.GetExtension(attachments[i].FileName);
+                                    if (string.IsNullOrEmpty(ext))
+                                    {
+                                        await channel.SendMessageAsync($"Attachment {i} has no extension!");
+                                        return;
+                                    }
+                                    string fileName = $"quote_{quoteId}_{i}{ext}";
+                                    string filePath = Path.Combine(imagesDir, fileName);
+                                    using HttpResponseMessage response = await httpClient.GetAsync(attachments[i].Url);
+                                    response.EnsureSuccessStatusCode();
+                                    await using FileStream fs = File.Create(filePath);
+                                    await response.Content.CopyToAsync(fs);
+
+                                    fileNames.Add(fileName);
+                                }
+                                catch (Exception ex)
+                                {
+                                    string errorString = $"Failed to download attachment {attachments[i].FileName}: {ex.Message}";
+                                    Logger.Error(errorString);
+                                    await channel.SendMessageAsync(errorString);
+                                }
+                                
+                            }
+
+                            string? savedAttachments = fileNames.Any() ? string.Join(";", fileNames) : null;
+
+                            Quote newQuote = new(
+                                quoteId,
                                 author.DisplayName,
                                 userId: author.Id,
                                 channel.Name,
                                 channel.Id,
                                 channel.Guild.Id,
-                                message.Content,
+                                message.Content ?? "",
                                 message.Id,
                                 message.CreationTimestamp.ToUnixTimeSeconds(),
                                 new DateTime(1970, 1, 1, 0, 0, 0).AddSeconds(message.CreationTimestamp.ToUnixTimeSeconds()).ToUniversalTime(),
                                 quoter.Username,
-                                quoter.Id
+                                quoter.Id,
+                                savedAttachments
                             );
 
                             quotes.Add(newQuote);
@@ -142,14 +191,45 @@ internal class Program
         return projectRoot;
     }
 
-    public static void RemoveQuote(long quoteId)
+    public static void RemoveQuote(long quoteId, DiscordChannel? channel = null)
     {
         Quote? toRemove = quotes.Find(q => q.id == quoteId);
         if (toRemove is not null)
         {
+            if (toRemove.imageFileName is not null)
+            {
+                string imageDir = Path.Combine(GetProjectRoot(), "Database", "images");
+                var imagesToRemove = toRemove.imageFileName.Split(';');
+                foreach (var path in imagesToRemove)
+                {
+                    try
+                    {
+                        File.Delete(Path.Combine(imageDir, path));
+                    }
+                    catch (Exception ex)
+                    {
+                        string error = $"Failed to delete image {path}: {ex.Message}";
+                        Logger.Error(error);
+                        channel?.SendMessageAsync(error);
+                    }
+                }
+            }
             quotes.Remove(toRemove);
             var removed = Database?.Remove(toRemove);
             Database?.SaveChanges();
         }
+    }
+
+    private static bool AttachmentIsImage(DiscordAttachment attachment)
+    {
+        if (attachment.MediaType is not null)
+        {
+            // cant embed svgs
+            return attachment.MediaType.StartsWith("image/") && !attachment.MediaType.Contains("svg");
+        }
+
+        // if mediatype is null but its still an image via file extension, still accept it
+        string ext = Path.GetExtension(attachment.FileName ?? "").ToLowerInvariant();
+        return ext is ".png" or ".jpg" or ".jpeg" or ".gif" or ".webp";
     }
 }
