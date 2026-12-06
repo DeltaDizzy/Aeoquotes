@@ -1,0 +1,15 @@
+[Unit]
+Description=Aeoquotes Discord Bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=deltadizzy
+WorkingDirectory=/home/deltadizzy/aeoquotes
+ExecStart=/home/deltadizzy/aeoquotes/Aeoquotes
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
