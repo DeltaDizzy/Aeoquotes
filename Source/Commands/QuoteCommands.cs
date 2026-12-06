@@ -32,10 +32,11 @@ public partial class QuoteCommands
     {
         DiscordEmbed stats;
         int leaderboardLength = 25;
-        LeaderboardType leaderboardType = LeaderboardType.Quotee;
+        LeaderboardType leaderboardType = LeaderboardType.Quoted;
         if (data is not null)
         {
             var args = data.Split(" ");
+            // !q stats [quoter/quoted] [weekly] [length]
             leaderboardLength = args.Select(s => int.TryParse(s, out int n) ? n : 25).FirstOrDefault(25);
             leaderboardType = GetLeaderboardType(args);
         }
