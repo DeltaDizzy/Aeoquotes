@@ -20,11 +20,8 @@ public partial class QuoteCommands
     [Command("random")]
     private async Task HandleRandom(CommandContext ctx)
     {
-        DiscordEmbed embed = await RandomQuote();
-        if (embed.Title is not null)
-        {
-            await ctx.Channel.SendMessageAsync(embed);
-        }
+
+        await SendQuoteMessageAsync(ctx.Channel, await RandomQuote());
     }
 
     [Command("stats")]
@@ -88,8 +85,7 @@ public partial class QuoteCommands
 
         Logger.Info($"Latest Quote: maxQuoteId = {Program.maxQuoteId}. Actual newest = {newestQuote?.id.ToString() ?? "null"}");
 
-        DiscordEmbed latestEmbed = await QuoteEmbed(newestQuote?.id ?? Program.maxQuoteId);
-        await ctx.Channel.SendMessageAsync(latestEmbed);
+        await SendQuoteMessageAsync(ctx.Channel, await QuoteEmbed(newestQuote?.id ?? Program.maxQuoteId));
     }
 
     [Command("default")]
@@ -106,8 +102,7 @@ public partial class QuoteCommands
         if (int.TryParse(cmdargs[0], out int id))
         {
             Logger.Info($"quoting by number: {id}");
-            DiscordEmbed quote = await QuoteEmbed(id);
-            await context.Channel.SendMessageAsync(quote);
+            await SendQuoteMessageAsync(context.Channel, await QuoteEmbed(id));
         }
         else
         {
@@ -120,8 +115,7 @@ public partial class QuoteCommands
     [Description("Returns a quote that was quoted by the given user")]
     private async Task QuotedBy(CommandContext context, string target)
     {
-        DiscordEmbed embed = await QuoteByEmbed(target);
-        await context.Channel.SendMessageAsync(embed);
+        await SendQuoteMessageAsync(context.Channel, await QuoteByEmbed(target));
     }
 
 
@@ -164,11 +158,8 @@ public partial class QuoteCommands
         {
             long quoteId = await UsernameQuote(targetUserId.Value);
             Logger.Info($"Quote {quoteId} selected");
-            DiscordEmbed usernameQuote = await QuoteEmbed(quoteId);
-            if (usernameQuote.Title is not null)
-            {
-                await ctx.Channel.SendMessageAsync(usernameQuote);
-            }
+            await SendQuoteMessageAsync(ctx.Channel, await QuoteEmbed(quoteId));
+
             return true;
         } 
         else

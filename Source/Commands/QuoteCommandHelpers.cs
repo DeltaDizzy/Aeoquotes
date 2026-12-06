@@ -1,3 +1,5 @@
+using DSharpPlus.Entities;
+
 namespace Aeoquotes.Commands;
 
 public partial class QuoteCommands
@@ -27,6 +29,81 @@ public partial class QuoteCommands
             ["quoter" or "quoters", ..] => LeaderboardType.Quoter,
             _  => LeaderboardType.Quoted, // if nothing matches assume it was a number/ignore it
         };
+    }
+
+    private static QuoteMessage BuildQuoteMessage(Quote quote)
+    {
+        string jumpUrl = $"https://discordapp.com/channels/{quote.server}/{quote.channelId}/{quote.messageId}";
+        DiscordEmbedBuilder mainEmbed = new()
+        {
+            Title = $"#{quote.id}",
+            Description = $"{quote.text}\n* <@{quote.userId}> [(Jump)]({jumpUrl})",
+            Timestamp = quote.dateTime.ToUniversalTime(),
+            Url = jumpUrl
+        };
+
+        DiscordMessageBuilder builder = new();
+        List<FileStream> images = [];
+        List<DiscordEmbed> embeds = [];
+        if (!string.IsNullOrEmpty(quote.imageFileName))
+        {
+            string imagesDir = Path.Combine(Program.GetProjectRoot(), "Database", "images");
+            string[] filenames = quote.imageFileName.Split(";");
+            
+            for (int i = 0; i < filenames.Length; i++)
+            {
+                // get this filepath
+                string path = Path.Combine(imagesDir, filenames[i]);
+                if (!File.Exists(path))
+                {
+                    Logger.Warn($"Missing image file for quote ${quote.id}: {path}");
+                    continue;
+                }
+
+                FileStream stream = File.OpenRead(path);
+                images.Add(stream);
+                builder.AddFile(filenames[i], stream);
+
+                string attachmentUrl = $"attachment://{filenames[i]}";
+                if (i is 0)
+                {
+                    mainEmbed.WithImageUrl(attachmentUrl);
+                } else
+                {
+                    embeds.Add(new DiscordEmbedBuilder()
+                                    .WithUrl(jumpUrl)
+                                    .WithImageUrl(attachmentUrl)
+                                    .Build()
+                    );
+                }
+            }
+        }
+
+        builder.AddEmbed(mainEmbed.Build());
+        builder.AddEmbeds(embeds);
+        return new(builder, images);
+    }
+
+    private static async Task SendQuoteMessageAsync(DiscordChannel channel, QuoteMessage quoteMessage)
+    {
+        try
+        {
+            if (quoteMessage.builder.Embeds.FirstOrDefault()?.Title is not null)
+            {
+                await channel.SendMessageAsync(quoteMessage.builder);
+            }
+            else
+            {
+                await channel.SendMessageAsync("Quote title was null");
+            }
+        }
+        finally
+        {
+            foreach (FileStream fileStream in quoteMessage.images)
+            {
+                await fileStream.DisposeAsync();
+            }
+        }
     }
 
     private static ulong? TargetUserIdFromName(string name)

@@ -66,7 +66,7 @@ internal class Program
                             // get attachments
                             var attachments = message.Attachments.Where(file => AttachmentIsImage(file) && file.FileSize <= 8e6).Take(4).ToList();
 
-                            if (message.Content is null && attachments.Count() is 0)
+                            if (string.IsNullOrWhiteSpace(message.Content) && attachments.Count() is 0)
                             {
                                 await channel.SendMessageAsync("Nothing to Quote");
                                 return;
@@ -83,7 +83,7 @@ internal class Program
                                     if (string.IsNullOrEmpty(ext))
                                     {
                                         await channel.SendMessageAsync($"Attachment {i} has no extension!");
-                                        return;
+                                        continue;
                                     }
                                     string fileName = $"quote_{quoteId}_{i}{ext}";
                                     string filePath = Path.Combine(imagesDir, fileName);

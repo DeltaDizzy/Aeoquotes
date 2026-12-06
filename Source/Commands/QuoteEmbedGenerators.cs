@@ -45,7 +45,7 @@ public partial class QuoteCommands
         return embedBuilder.Build();
     }
 
-    static async Task<DiscordEmbed> QuoteEmbed(long id)
+    static async Task<QuoteMessage> QuoteEmbed(long id)
     {
         if (id > 0 && id <= Program.maxQuoteId)
         {
@@ -53,33 +53,27 @@ public partial class QuoteCommands
 
             if(quote is null)
             {
-                return new DiscordEmbedBuilder()
+                var errEmbed = new DiscordEmbedBuilder()
                 {
                     Title = $"#{id} - Error",
                     Description = "**QUOTE IS NULL**"
-                };
+                }.Build();
+                return new(new DiscordMessageBuilder().AddEmbed(errEmbed));
             }
 
-            DiscordEmbedBuilder embedBuilder = new();
-            StringBuilder listBuilder = new();
-            embedBuilder.Title = $"#{quote?.id}";
-            StringBuilder descBuilder = new();
-            descBuilder.Append(quote?.text + "\n");
-            descBuilder.Append($"* <@{quote?.userId}> [(Jump)](https://discordapp.com/channels/{quote?.server}/{quote?.channelId}/{quote?.messageId})");
-            embedBuilder.Description = descBuilder.ToString();
-            embedBuilder.WithTimestamp(quote?.dateTime.ToUniversalTime());
-            return embedBuilder.Build();
+            return BuildQuoteMessage(quote);
         }
         else
         {
-            return new DiscordEmbedBuilder()
+            var errEmbed = new DiscordEmbedBuilder()
             {
                 Title = $"{id} is not in the valid quote id range!"
             }.Build();
+            return new(new DiscordMessageBuilder().AddEmbed(errEmbed));
         }
     }
 
-    static async Task<DiscordEmbed> QuoteByEmbed(string target)
+    static async Task<QuoteMessage> QuoteByEmbed(string target)
     {
         List<Quote> quotes = Program.GetQuotes().FindAll(q => q.quoterId == TargetUserIdFromName(target));
         Random rng = new();
@@ -88,22 +82,15 @@ public partial class QuoteCommands
 
         if(quote is null)
         {
-            return new DiscordEmbedBuilder()
+            var errorEmbed = new DiscordEmbedBuilder()
             {
                 Title = $"#{target} - Error",
                 Description = "**No Quote Found**"
-            };
+            }.Build();
+            return new(new DiscordMessageBuilder().AddEmbed(errorEmbed));
         }
 
-        DiscordEmbedBuilder embedBuilder = new();
-        StringBuilder listBuilder = new();
-        embedBuilder.Title = $"#{quote?.id}";
-        StringBuilder descBuilder = new();
-        descBuilder.Append(quote?.text + "\n");
-        descBuilder.Append($"* <@{quote?.userId}> [(Jump)](https://discordapp.com/channels/{quote?.server}/{quote?.channelId}/{quote?.messageId})");
-        embedBuilder.Description = descBuilder.ToString();
-        embedBuilder.WithTimestamp(quote?.dateTime.ToUniversalTime());
-        return embedBuilder.Build();
+        return BuildQuoteMessage(quote);
     }
 
     static async Task<long> UsernameQuote(ulong userId)
@@ -125,7 +112,7 @@ public partial class QuoteCommands
         return sortedQuotes[(int)quoteIndex].id;
     }
 
-    static async Task<DiscordEmbed> RandomQuote()
+    static async Task<QuoteMessage> RandomQuote()
     {
         Random rng = new(DateTime.Now.Microsecond);
         var quotes = Program.GetQuotes();
