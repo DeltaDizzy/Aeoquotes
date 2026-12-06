@@ -115,7 +115,7 @@ internal class Program
                                 message.Content ?? "",
                                 message.Id,
                                 message.CreationTimestamp.ToUnixTimeSeconds(),
-                                new DateTime(1970, 1, 1, 0, 0, 0).AddSeconds(message.CreationTimestamp.ToUnixTimeSeconds()).ToUniversalTime(),
+                                message.CreationTimestamp.UtcDateTime,
                                 quoter.Username,
                                 quoter.Id,
                                 savedAttachments
