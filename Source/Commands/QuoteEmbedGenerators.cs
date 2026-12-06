@@ -13,18 +13,26 @@ public partial class QuoteCommands
         StringBuilder listBuilder = new();
         var topQuotes = leaderboardType switch
         {
-            LeaderboardType.Quotee => quotes.CountBy(q => q.userId).OrderByDescending(kvp => kvp.Value).Take(leaderboardLength).ToList(),
-            LeaderboardType.Quoter => quotes.CountBy(q => q.quoterId).OrderByDescending(kvp => kvp.Value).Take(leaderboardLength).ToList(),
-            LeaderboardType.Weekly_Quoted => quotes.Where(q => (DateTime.Now.Date - q.dateTime.Date).Days <= 7).CountBy(q => q.userId).OrderByDescending(kvp => kvp.Value).Take(leaderboardLength).ToList(),
+            LeaderboardType.Quoted => quotes.CountBy(q => q.userId).OrderByDescending(kvp => kvp.Value)
+                                            .Take(leaderboardLength).ToList(),
+            LeaderboardType.Quoter => quotes.CountBy(q => q.quoterId).OrderByDescending(kvp => kvp.Value)
+                                            .Take(leaderboardLength).ToList(),
+            LeaderboardType.Weekly_Quoted => quotes.Where(q => (DateTime.Now.Date - q.dateTime.Date).Days <= 7)
+                                                    .CountBy(q => q.userId).OrderByDescending(kvp => kvp.Value)
+                                                    .Take(leaderboardLength).ToList(),
+            LeaderboardType.Weekly_Quoter => quotes.Where(q => (DateTime.Now.Date - q.dateTime.Date).Days <= 7)
+                                                    .CountBy(q => q.quoterId).OrderByDescending(kvp => kvp.Value)
+                                                    .Take(leaderboardLength).ToList(),
             _ => []
         };
 
         string title = leaderboardType switch
         {
-            LeaderboardType.Quotee => $"Top {leaderboardLength} Quoted Users",
+            LeaderboardType.Quoted => $"Top {leaderboardLength} Quoted Users",
             LeaderboardType.Quoter => $"Top {leaderboardLength} Quoters",
             LeaderboardType.Weekly_Quoted => $"Top {leaderboardLength} Quoted Users from {DateTime.Now.Subtract(TimeSpan.FromDays(7)).Date:yyyy-MM-dd} to {DateTime.Now.Date:yyyy-MM-dd}",
-            _ => "Error lole"
+            LeaderboardType.Weekly_Quoter => $"Top {leaderboardLength} Quoters from {DateTime.Now.Subtract(TimeSpan.FromDays(7)).Date:yyyy-MM-dd} to {DateTime.Now.Date:yyyy-MM-dd}",
+            _ => $"Error: Leaderboard Type {leaderboardType} Requested"
         };
         embedBuilder.WithTitle(title);
         

@@ -5,9 +5,10 @@ public partial class QuoteCommands
 
     protected enum LeaderboardType
     {
-        Quotee,
+        Quoted,
         Quoter,
-        Weekly_Quoted
+        Weekly_Quoted,
+        Weekly_Quoter
     }
 
     private LeaderboardType GetLeaderboardType(string[] args)
@@ -17,12 +18,14 @@ public partial class QuoteCommands
             Console.WriteLine(item);
         }
         // args[0] can be an int (if quoted leaderboard) or a leaderboard type
-        return args[0] switch
+        // !q stats [quoter/quoted] [weekly] [length]
+        return args switch
         {
-            "quoted" => LeaderboardType.Quotee,
-            "quoter" or "quoters" => LeaderboardType.Quoter,
-            "weekly" => LeaderboardType.Weekly_Quoted,
-            _  => LeaderboardType.Quotee, // if nothing matches assume it was a number/ignore it
+            ["weekly"] or ["quoted", "weekly", ..] => LeaderboardType.Weekly_Quoted,
+            ["quoter" or "quoters", "weekly", ..] => LeaderboardType.Weekly_Quoter,
+            ["quoted", ..] => LeaderboardType.Quoted,
+            ["quoter" or "quoters", ..] => LeaderboardType.Quoter,
+            _  => LeaderboardType.Quoted, // if nothing matches assume it was a number/ignore it
         };
     }
 
