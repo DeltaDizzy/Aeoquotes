@@ -48,7 +48,7 @@ public partial class QuoteCommands
     {
         if (long.TryParse(target, out long quoteToRemove) && ctx.Guild is not null)
         {
-            if (Program.GetQuotes().Count <= quoteToRemove && quoteToRemove > 0)
+            if (quoteToRemove <= Program.maxQuoteId && quoteToRemove > 0)
             {
                 Logger.Info($"deleting quote {quoteToRemove}");
                 // need to remove our reaction
@@ -65,7 +65,7 @@ public partial class QuoteCommands
                 {
                     await message.DeleteReactionAsync(message.Reactions.First(r => r.Emoji.GetDiscordName() == Program.emojiName).Emoji, user);
                 }
-                Program.RemoveQuote(quoteToRemove);
+                Program.RemoveQuote(quoteToRemove, ctx.Channel);
                 
                 await ctx.Channel.SendMessageAsync($"Quote {quoteToRemove} removed!");
             }

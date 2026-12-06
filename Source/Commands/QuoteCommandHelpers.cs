@@ -38,7 +38,9 @@ public partial class QuoteCommands
         {
             Title = $"#{quote.id}",
             Description = $"{quote.text}\n* <@{quote.userId}> [(Jump)]({jumpUrl})",
-            Timestamp = quote.dateTime.ToUniversalTime(),
+            Timestamp = quote.unixTime > 0 ? 
+                        DateTimeOffset.FromUnixTimeSeconds(quote.unixTime) : 
+                        new DateTimeOffset(DateTime.SpecifyKind(quote.dateTime, DateTimeKind.Utc)),
             Url = jumpUrl
         };
 
